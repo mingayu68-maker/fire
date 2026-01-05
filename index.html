@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>주유소 소화기 계산기</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap');
+        body { font-family: 'Noto Sans KR', sans-serif; background-color: #f3f4f6; -webkit-tap-highlight-color: transparent; }
+        .input-group:focus-within label { color: #2563eb; }
+        .input-group:focus-within input { border-color: #2563eb; ring: 2px; }
+        .tab-active { background-color: #1e3a8a; color: white; border-color: #1e3a8a; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        .tab-inactive { background-color: white; color: #6b7280; border-color: #e5e7eb; }
+        
+        /* 모바일 최적화 애니메이션 */
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-slide-in { animation: slideIn 0.3s ease-out forwards; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        function App() {
+            const [activeTab, setActiveTab] = useState('station');
+
+            // --- Station State ---
+            const [gasolineVol, setGasolineVol] = useState('');
+            const [dieselVol, setDieselVol] = useState('');
+            const [buildingArea, setBuildingArea] = useState('');
+            const [canopyArea, setCanopyArea] = useState('');
+            const [stationResults, setStationResults] = useState({
+                gasMultiplier: 0, dieselMultiplier: 0, totalMultiplier: 0,
+                tankUnits: 0, buildingUnits: 0, canopyUnits: 0,
+                totalUnits: 0, extinguisherCount: 0
+            });
+
+            // --- Mobile Tank State ---
+            const [truckCount, setTruckCount] = useState('');
+            const [mobileResults, setMobileResults] = useState({
+                totalExtinguishers: 0
+            });
+
+            // Constants
+            const GASOLINE_DIVISOR = 200;
+            const DIESEL_DIVISOR = 1000;
+            const TANK_UNIT_DIVISOR = 10;
+            const BUILDING_AREA_DIVISOR = 100;
+            const CANOPY_AREA_DIVISOR = 50;
+            const STATION_EXTINGUISHER_CAPACITY = 5;
+            const MOBILE_EXTINGUISHER_PER_TRUCK = 2;
+
+            const formatNum = (num) => new Intl.NumberFormat('ko-KR').format(num);
+
+            // Calculation Effects
+            useEffect(() => {
+                const gasV = parseFloat(gasolineVol.replace(/,/g, '')) || 0;
+                const dieselV = parseFloat(dieselVol.replace(/,/g, '')) || 0;
+                const bArea = parseFloat(buildingArea.replace(/,/g, '')) || 0;
+                const cArea = parseFloat(canopyArea.replace(/,/g, '')) || 0;
+
+                const gasMult = gasV / GASOLINE_DIVISOR;
+                const dieselMult = dieselV / DIESEL_DIVISOR;
+                const totalMult = gasMult + dieselMult;
+                const tUnits = totalMult / TANK_UNIT_DIVISOR;
+
+                let bUnits = Math.ceil(bArea / BUILDING_AREA_DIVISOR);
+                let cUnits = Math.ceil(cArea / CANOPY_AREA_DIVISOR);
+
+                const totUnits = tUnits + bUnits + cUnits;
+                const extCount = Math.ceil(totUnits / STATION_EXTINGUISHER_CAPACITY);
+
+                setStationResults({
+                    gasMultiplier: gasMult, dieselMultiplier: dieselMult, totalMultiplier: totalMult,
+                    tankUnits: tUnits, buildingUnits: bUnits, canopyUnits: cUnits,
+                    totalUnits: totUnits, extinguisherCount: extCount
+                });
+            }, [gasolineVol, dieselVol, buildingArea, canopyArea]);
+
+            useEffect(() => {
+                const count = parseInt(truckCount.replace(/,/g, '')) || 0;
+                setMobileResults({
+                    totalExtinguishers: count * MOBILE_EXTINGUISHER_PER_TRUCK
+                });
+            }, [truckCount]);
+
+            // Input Handler
+            const handleInputChange = (setter) => (e) => {
+                let rawValue = e.target.value.replace(/,/g, '');
+                if (/[^0-9.]/.test(rawValue)) rawValue = rawValue.replace(/[^0-9.]/g, '');
+                if (rawValue === '') { setter(''); return; }
+                
+                const parts = rawValue.split('.');
+                parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+                setter(parts.length > 1 ? parts[0] + '.' + parts.slice(1).join('') : parts[0]);
+            };
+
+            return (
+                <div className="min-h-screen flex flex-col max-w-lg mx-auto md:max-w-5xl bg-gray-50 md:bg-transparent">
+                    {/* Header */}
+                    <div className="bg-white p-6 shadow-sm mb-4 md:bg-transparent md:shadow-none md:mb-8 md:text-center">
+                        <h1 className="text-2xl md:text-3xl font-bold text-gray-800 flex items-center justify-center md:justify-center">
+                            <i className="fa-solid fa-fire-extinguisher text-red-600 mr-2.5"></i>
+                            소화기 필요수량 계산기
+                        </h1>
+                        <p className="text-gray-500 text-xs md:text-sm mt-1 text-center">위험물안전관리법 시행규칙 기준 준수</p>
+                    </div>
+
+                    <div className="flex-grow px-4 pb-8 md:px-8">
+                        {/* Tabs */}
+                        <div className="flex mb-6 rounded-xl overflow-hidden shadow-sm bg-white p-1 gap-1 border border-gray-100">
+                            <button 
+                                className={`flex-1 py-3 px-2 text-sm md:text-lg font-bold rounded-lg transition-all flex items-center justify-center ${activeTab === 'station' ? 'tab-active' : 'tab-inactive'}`}
+                                onClick={() => setActiveTab('station')}
+                            >
+                                <i className="fa-solid fa-gas-pump mr-1.5 md:mr-2 text-lg"></i> 주유소
+                            </button>
+                            <button 
+                                className={`flex-1 py-3 px-2 text-sm md:text-lg font-bold rounded-lg transition-all flex items-center justify-center ${activeTab === 'mobile' ? 'tab-active' : 'tab-inactive'}`}
+                                onClick={() => setActiveTab('mobile')}
+                            >
+                                <i className="fa-solid fa-truck-moving mr-1.5 md:mr-2 text-lg"></i> 이동탱크
+                            </button>
+                        </div>
+
+                        {activeTab === 'station' ? (
+                            <div className="animate-slide-in grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+                                {/* Input Card */}
+                                <div className="bg-white rounded-2xl shadow-lg p-5 border border-gray-100">
+                                    <div className="flex justify-between items-start mb-6">
+                                        <h2 className="text-lg font-bold text-gray-800 flex items-center">
+                                            <span className="bg-blue-100 text-blue-800 w-7 h-7 rounded-full flex items-center justify-center mr-2 text-sm font-bold">1</span>
+                                            시설 정보 입력
+                                        </h2>
+                                        <div className="text-blue-600 bg-blue-50 p-2.5 rounded-lg border border-blue-100">
+                                            <i className="fa-solid fa-gas-pump text-3xl"></i>
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-5">
+                                        <div className="input-group">
+                                            <div className="flex justify-between items-end mb-1.5">
+                                                <label className="text-sm font-semibold text-gray-700">휘발유 저장량 (L)</label>
+                                                <span className="text-[10px] font-medium text-blue-600 bg-blue-50 px-2 py-0.5 rounded">지정수량 200L</span>
+                                            </div>
+                                            <div className="relative">
+                                                <input type="tel" value={gasolineVol} onChange={handleInputChange(setGasolineVol)} className="w-full p-3.5 pl-10 bg-gray-50 border border-gray-200 rounded-xl text-lg font-medium focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition-all" placeholder="0" />
+                                                <span className="absolute left-3.5 top-4 text-gray-400"><i className="fa-solid fa-droplet text-yellow-500"></i></span>
+                                            </div>
+                                        </div>
+
+                                        <div className="input-group">
+                                            <div className="flex justify-between items-end mb-1.5">
+                                                <label className="text-sm font-semibold text-gray-700">경유/등유 저장량 (L)</label>
+                                                <span className="text-[10px] font-medium text-blue-600 bg-blue-50 px-2 py-0.5 rounded">지정수량 1,000L</span>
+                                            </div>
+                                            <div className="relative">
+                                                <input type="tel" value={dieselVol} onChange={handleInputChange(setDieselVol)} className="w-full p-3.5 pl-10 bg-gray-50 border border-gray-200 rounded-xl text-lg font-medium focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition-all" placeholder="0" />
+                                                <span className="absolute left-3.5 top-4 text-gray-400"><i className="fa-solid fa-truck-droplet text-green-600"></i></span>
+                                            </div>
+                                        </div>
+
+                                        <div className="h-px bg-gray-100 my-4"></div>
+
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <div className="input-group">
+                                                <label className="block text-xs font-semibold text-gray-500 mb-1">건축물 (㎡)</label>
+                                                <div className="relative">
+                                                    <input type="tel" value={buildingArea} onChange={handleInputChange(setBuildingArea)} className="w-full p-3 pl-9 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600" placeholder="0" />
+                                                    <span className="absolute left-3 top-3.5 text-gray-400 text-sm"><i className="fa-solid fa-building"></i></span>
+                                                </div>
+                                                <div className="text-[10px] text-gray-400 mt-1 text-right">100㎡ 당 1단위</div>
+                                            </div>
+                                            <div className="input-group">
+                                                <label className="block text-xs font-semibold text-gray-500 mb-1">캐노피 (㎡)</label>
+                                                <div className="relative">
+                                                    <input type="tel" value={canopyArea} onChange={handleInputChange(setCanopyArea)} className="w-full p-3 pl-9 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600" placeholder="0" />
+                                                    <span className="absolute left-3 top-3.5 text-gray-400 text-sm"><i className="fa-solid fa-umbrella"></i></span>
+                                                </div>
+                                                <div className="text-[10px] text-gray-400 mt-1 text-right">50㎡ 당 1단위</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Results Column */}
+                                <div className="flex flex-col gap-4">
+                                    {/* Breakdown */}
+                                    <div className="bg-white rounded-2xl shadow p-5 border border-gray-100">
+                                        <h2 className="text-sm font-bold text-gray-500 mb-3 uppercase tracking-wider">계산 상세</h2>
+                                        <div className="space-y-2 text-sm">
+                                            <div className="flex justify-between py-1 border-b border-gray-50">
+                                                <span className="text-gray-600">위험물 배수 총합</span>
+                                                <span className="font-mono font-bold text-gray-800">{formatNum(stationResults.totalMultiplier.toFixed(1))} 배</span>
+                                            </div>
+                                            <div className="flex justify-between py-1">
+                                                <span className="text-gray-600">① 탱크 소요단위</span>
+                                                <span className="font-mono font-bold text-blue-600">{formatNum(stationResults.tankUnits.toFixed(2))}</span>
+                                            </div>
+                                            <div className="flex justify-between py-1">
+                                                <span className="text-gray-600">② 건축물 소요단위</span>
+                                                <span className="font-mono font-bold text-blue-600">{formatNum(stationResults.buildingUnits)}</span>
+                                            </div>
+                                            <div className="flex justify-between py-1">
+                                                <span className="text-gray-600">③ 캐노피 소요단위</span>
+                                                <span className="font-mono font-bold text-blue-600">{formatNum(stationResults.canopyUnits)}</span>
+                                            </div>
+                                            <div className="flex justify-between mt-2 pt-2 bg-blue-50/50 rounded px-2">
+                                                <span className="text-blue-900 font-bold">총 소요단위 합계</span>
+                                                <span className="font-bold text-blue-900">{formatNum(stationResults.totalUnits.toFixed(2))}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Final Result */}
+                                    <div className="bg-gradient-to-br from-red-500 to-red-700 rounded-2xl shadow-xl p-6 text-white text-center flex-grow flex flex-col justify-center items-center relative overflow-hidden">
+                                        <div className="absolute top-0 left-0 w-full h-1 bg-white/20"></div>
+                                        <h3 className="text-red-100 font-medium text-sm md:text-base mb-1">최종 필요 소화기</h3>
+                                        <div className="text-7xl font-bold my-2 tracking-tighter drop-shadow-md">
+                                            {stationResults.extinguisherCount}<span className="text-2xl font-normal ml-1 opacity-80">개</span>
+                                        </div>
+                                        <div className="inline-block bg-black/20 rounded-full px-3 py-1 text-xs text-red-100 font-light border border-white/10">
+                                            3.3kg ABC 분말 (B-5단위)
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="animate-slide-in grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+                                <div className="bg-white rounded-2xl shadow-lg p-5 border border-green-100">
+                                    <h2 className="text-lg font-bold text-gray-800 mb-6 flex items-center">
+                                        <span className="bg-green-100 text-green-700 w-7 h-7 rounded-full flex items-center justify-center mr-2 text-sm font-bold">1</span>
+                                        이동탱크 정보
+                                    </h2>
+                                    <div className="space-y-4">
+                                        <div className="input-group">
+                                            <label className="block text-sm font-semibold text-gray-700 mb-2">운용 차량 대수</label>
+                                            <div className="relative">
+                                                <input type="tel" value={truckCount} onChange={handleInputChange(setTruckCount)} className="w-full p-4 pl-12 bg-gray-50 border border-gray-200 rounded-xl text-xl font-bold focus:outline-none focus:ring-2 focus:ring-green-500 transition-all" placeholder="0" />
+                                                <span className="absolute left-4 top-5 text-gray-400 text-lg"><i className="fa-solid fa-truck-moving"></i></span>
+                                                <span className="absolute right-4 top-5 text-gray-500 font-medium">대</span>
+                                            </div>
+                                        </div>
+                                        <div className="bg-yellow-50 rounded-xl p-4 text-xs text-yellow-800 border border-yellow-100 leading-relaxed">
+                                            <strong className="block mb-1 text-sm"><i className="fa-solid fa-triangle-exclamation mr-1"></i> 주의사항</strong>
+                                            반드시 본체에 <strong>'자동차용'</strong> 표시가 있는 소화기를 비치해야 합니다. (일반용 불가)
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="flex flex-col gap-4">
+                                    <div className="bg-gradient-to-br from-green-600 to-green-800 rounded-2xl shadow-xl p-6 text-white text-center flex-grow flex flex-col justify-center items-center">
+                                        <h3 className="text-green-100 font-medium text-sm mb-1">총 필요 자동차용 소화기</h3>
+                                        <div className="text-7xl font-bold my-2 tracking-tighter drop-shadow-md">
+                                            {mobileResults.totalExtinguishers}<span className="text-2xl font-normal ml-1 opacity-80">개</span>
+                                        </div>
+                                        <div className="inline-block bg-black/20 rounded-full px-3 py-1 text-xs text-green-100 font-light border border-white/10">
+                                            차량 1대당 2개 기준
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Footer */}
+                    <footer className="p-4 md:p-8 mt-auto">
+                        <div className="bg-slate-800 text-white rounded-xl p-6 text-center shadow-lg border-b-4 border-yellow-400 mx-auto max-w-2xl transform transition active:scale-95 duration-200">
+                            <p className="text-gray-300 text-xs mb-2 font-light tracking-wide">회원사의 안전한 영업을 지원합니다</p>
+                            <h2 className="text-xl md:text-3xl font-bold text-yellow-400 tracking-wide mb-1 break-keep">
+                                (사)한국주유소협회 경기도회
+                            </h2>
+                            <p className="text-sm md:text-lg font-bold text-yellow-400/90 mb-2">031-216-4141</p>
+                            <p className="text-[10px] text-gray-400 font-light tracking-wider uppercase border-t border-gray-700 pt-2 mt-2 inline-block px-4">Korea Oil Station Association Gyeonggi-do</p>
+                        </div>
+                        <p className="text-center text-gray-400 text-[10px] mt-4 px-4 leading-normal break-keep">
+                            본 결과는 참고용이며, 최종 설치 시에는 관할 소방서의 지도를 받으시기 바랍니다.
+                        </p>
+                    </footer>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
